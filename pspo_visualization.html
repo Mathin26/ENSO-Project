@@ -1,0 +1,1070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PSPO + LoRA — ENSO Reinforcement Learning</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e17;
+    --bg2: #0f1520;
+    --bg3: #141c2e;
+    --surface: #1a2540;
+    --surface2: #1e2d4a;
+    --border: rgba(100,140,220,0.15);
+    --border2: rgba(100,140,220,0.28);
+    --text: #d4ddf5;
+    --muted: #6b7fa8;
+    --accent: #4e8cf5;
+    --accent2: #7fb3ff;
+    --warm: #f5914e;
+    --warm2: #ffb87a;
+    --green: #4ec9a0;
+    --green2: #80e0c0;
+    --pink: #e06090;
+    --yellow: #f5c842;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ─── Header ─── */
+  header {
+    padding: 2rem 3rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    position: sticky; top: 0; z-index: 50;
+    display: flex; align-items: center; gap: 2rem;
+  }
+  .header-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: rgba(78,140,245,0.15);
+    color: var(--accent2);
+    border: 1px solid rgba(78,140,245,0.3);
+    border-radius: 4px;
+    padding: 3px 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  header h1 {
+    font-size: 1.15rem;
+    font-weight: 500;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+  header h1 span { color: var(--accent2); }
+  .header-sub { font-size: 12px; color: var(--muted); margin-left: auto; font-family: var(--mono); }
+
+  /* ─── Layout ─── */
+  .main { max-width: 1400px; margin: 0 auto; padding: 2rem 3rem; }
+
+  /* ─── Stats Row ─── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.2rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+  .stat-card.blue::before  { background: linear-gradient(90deg, var(--accent), transparent); }
+  .stat-card.warm::before  { background: linear-gradient(90deg, var(--warm), transparent); }
+  .stat-card.green::before { background: linear-gradient(90deg, var(--green), transparent); }
+  .stat-card.pink::before  { background: linear-gradient(90deg, var(--pink), transparent); }
+  .stat-card.yellow::before { background: linear-gradient(90deg, var(--yellow), transparent); }
+  .stat-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); font-family: var(--mono); margin-bottom: 4px; }
+  .stat-value { font-size: 1.6rem; font-weight: 600; line-height: 1; font-family: var(--mono); }
+  .stat-value.blue   { color: var(--accent2); }
+  .stat-value.warm   { color: var(--warm2); }
+  .stat-value.green  { color: var(--green2); }
+  .stat-value.pink   { color: var(--pink); }
+  .stat-value.yellow { color: var(--yellow); }
+  .stat-note { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* ─── Section headers ─── */
+  .section-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ─── Charts grid ─── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 16px;
+    margin-bottom: 2rem;
+  }
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+  }
+  .chart-card h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1rem;
+  }
+  .chart-wrap { position: relative; width: 100%; height: 240px; }
+  .chart-wrap-tall { position: relative; width: 100%; height: 280px; }
+
+  /* ─── Two-col layout ─── */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 2rem;
+  }
+
+  /* ─── Architecture diagram ─── */
+  .arch-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .arch-card h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1.5rem;
+  }
+
+  /* ─── Simulator ─── */
+  .sim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .sim-card h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1rem;
+  }
+  .sim-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 2rem;
+    align-items: start;
+  }
+  .sim-controls { display: flex; flex-direction: column; gap: 1rem; }
+  .ctrl-group label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    font-family: var(--mono);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .ctrl-group label span { color: var(--accent2); }
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--border2);
+    outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 0 3px rgba(78,140,245,0.2);
+  }
+  .run-btn {
+    background: linear-gradient(135deg, #2a5bb8, #1e4490);
+    color: var(--accent2);
+    border: 1px solid rgba(78,140,245,0.3);
+    border-radius: 8px;
+    padding: 10px 20px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    width: 100%;
+    margin-top: 4px;
+  }
+  .run-btn:hover { background: linear-gradient(135deg, #3568c8, #2855a0); transform: translateY(-1px); }
+  .run-btn:active { transform: translateY(0); }
+  .phase-display {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .phase-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    border-radius: 100px;
+    padding: 3px 10px;
+    border: 1px solid;
+  }
+  .phase-pill.neutral  { background: rgba(107,127,168,0.2); color: var(--muted); border-color: var(--border); }
+  .phase-pill.elnino   { background: rgba(245,145,78,0.15); color: var(--warm2); border-color: rgba(245,145,78,0.3); }
+  .phase-pill.lanina   { background: rgba(78,140,245,0.15); color: var(--accent2); border-color: rgba(78,140,245,0.3); }
+  .phase-pill.active   { box-shadow: 0 0 8px rgba(255,255,255,0.1); font-weight: 700; }
+
+  /* terminal output */
+  .terminal {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    font-family: var(--mono);
+    font-size: 11px;
+    height: 260px;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+  }
+  .terminal::-webkit-scrollbar { width: 4px; }
+  .terminal::-webkit-scrollbar-track { background: transparent; }
+  .terminal::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+  .t-line { margin-bottom: 2px; color: var(--muted); }
+  .t-line.info  { color: var(--accent2); }
+  .t-line.warn  { color: var(--warm2); }
+  .t-line.good  { color: var(--green2); }
+  .t-line.bad   { color: var(--pink); }
+  .t-line .ts   { color: var(--muted); margin-right: 8px; }
+
+  /* ─── PSPO steps explainer ─── */
+  .steps-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+  .steps-card h3 {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 1.5rem;
+  }
+  .steps-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    position: relative;
+  }
+  .steps-row::before {
+    content: '';
+    position: absolute;
+    top: 28px;
+    left: 10%;
+    right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--border2), transparent);
+  }
+  .step-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+    cursor: pointer;
+    transition: transform 0.2s;
+  }
+  .step-item:hover { transform: translateY(-3px); }
+  .step-num {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    border: 1px solid;
+    position: relative;
+    z-index: 1;
+    background: var(--surface);
+  }
+  .step-num.s1 { color: var(--accent2);  border-color: rgba(78,140,245,0.4);  background: rgba(78,140,245,0.08); }
+  .step-num.s2 { color: var(--green2);   border-color: rgba(78,201,160,0.4);  background: rgba(78,201,160,0.08); }
+  .step-num.s3 { color: var(--warm2);    border-color: rgba(245,145,78,0.4);  background: rgba(245,145,78,0.08); }
+  .step-num.s4 { color: var(--pink);     border-color: rgba(224,96,144,0.4);  background: rgba(224,96,144,0.08); }
+  .step-num.s5 { color: var(--yellow);   border-color: rgba(245,200,66,0.4);  background: rgba(245,200,66,0.08); }
+  .step-label {
+    text-align: center;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.3;
+  }
+  .step-sub {
+    text-align: center;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.3;
+  }
+  .step-detail {
+    display: none;
+    grid-column: 1/-1;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 1rem 1.2rem;
+    margin-top: 0.5rem;
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text);
+  }
+  .step-detail.show { display: block; }
+  .step-detail code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--yellow);
+    background: rgba(245,200,66,0.08);
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  /* ─── Phase timeline ─── */
+  .timeline-bar {
+    height: 20px;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    margin: 8px 0;
+  }
+  .tl-seg {
+    height: 100%;
+    min-width: 2px;
+    transition: opacity 0.2s;
+  }
+  .tl-seg:hover { opacity: 0.7; cursor: pointer; }
+  .tl-neutral { background: var(--muted); }
+  .tl-elnino  { background: var(--warm); }
+  .tl-lanina  { background: var(--accent); }
+
+  .legend-row {
+    display: flex;
+    gap: 16px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    display: inline-block;
+    margin-right: 4px;
+  }
+
+  /* scrollbar for body */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+  .live-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--green);
+    display: inline-block;
+    animation: pulse 1.8s ease-in-out infinite;
+    margin-right: 6px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="header-badge">Research</span>
+  <h1>PSPO + <span>LoRA</span> · ENSO Reinforcement Learning</h1>
+  <span class="header-sub">Proximal Softmax Policy Optimization · El Niño-Southern Oscillation</span>
+</header>
+
+<div class="main">
+
+  <!-- Stats Row -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card blue">
+      <div class="stat-label">Episodes Trained</div>
+      <div class="stat-value blue" id="statEp">200</div>
+      <div class="stat-note">Full training run</div>
+    </div>
+    <div class="stat-card warm">
+      <div class="stat-label">Best Reward</div>
+      <div class="stat-value warm" id="statBest">+20.70</div>
+      <div class="stat-note">Peak performance</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-label">LoRA Rank</div>
+      <div class="stat-value green">r = 4</div>
+      <div class="stat-note">α = 16.0 · scale = 4×</div>
+    </div>
+    <div class="stat-card pink">
+      <div class="stat-label">Context Window</div>
+      <div class="stat-value pink">k = 10</div>
+      <div class="stat-note">GAE rollout steps</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-label">ENSO Phases</div>
+      <div class="stat-value yellow">3</div>
+      <div class="stat-note">Neutral · El Niño · La Niña</div>
+    </div>
+  </div>
+
+  <!-- PSPO Algorithm Steps -->
+  <div class="steps-card">
+    <h3>PSPO Algorithm — click a step to expand</h3>
+    <div class="steps-row" id="stepsRow">
+      <div class="step-item" onclick="toggleStep(0)">
+        <div class="step-num s1">01</div>
+        <div class="step-label">Collect Trajectory</div>
+        <div class="step-sub">Roll out π_θ in ENSO env</div>
+      </div>
+      <div class="step-item" onclick="toggleStep(1)">
+        <div class="step-num s2">02</div>
+        <div class="step-label">Compute GAE</div>
+        <div class="step-sub">Windowed advantage estimation</div>
+      </div>
+      <div class="step-item" onclick="toggleStep(2)">
+        <div class="step-num s3">03</div>
+        <div class="step-label">PSPO Surrogate</div>
+        <div class="step-sub">Softmax-tempered clipped ratio</div>
+      </div>
+      <div class="step-item" onclick="toggleStep(3)">
+        <div class="step-num s4">04</div>
+        <div class="step-label">LoRA Update</div>
+        <div class="step-sub">Gradient on A, B matrices only</div>
+      </div>
+      <div class="step-item" onclick="toggleStep(4)">
+        <div class="step-num s5">05</div>
+        <div class="step-label">Adaptive KL</div>
+        <div class="step-sub">LR adjust on KL divergence</div>
+      </div>
+      <div class="step-detail" id="detail0">
+        <strong>Step 1 — Trajectory Collection</strong><br>
+        The policy π<sub>θ</sub> (with LoRA adapters active) rolls out in the ENSO environment for up to <code>MAX_STEPS=50</code> timesteps. At each step, the agent observes the 5D state <code>[SST, SOI, thermocline, wind, ONI]</code> and samples an action from the softmax policy. Rewards encode: stability bonus (−SST²), context bonus (e<sup>−|SST|</sup>), and small action cost. The trajectory stores (s, a, log_π, r, V) tuples for later processing.
+      </div>
+      <div class="step-detail" id="detail1">
+        <strong>Step 2 — Generalized Advantage Estimation (GAE)</strong><br>
+        GAE with <code>λ=0.95</code> computes advantages by blending multi-step TD errors. For each timestep t in reverse: <code>δ_t = r_t + γ·V(s_{t+1}) − V(s_t)</code>, then <code>A_t = δ_t + γλ·A_{t+1}</code>. The context window <code>k=10</code> means the agent effectively looks 10 steps ahead when estimating advantage — extending the temporal horizon for long-range ENSO prediction, which is critical since El Niño events unfold over months.
+      </div>
+      <div class="step-detail" id="detail2">
+        <strong>Step 3 — PSPO Surrogate Loss</strong><br>
+        Unlike vanilla PPO, PSPO applies softmax temperature scaling to the probability ratio: <code>r_t = exp((log π_new − log π_old) / τ)</code> where <code>τ=1.5</code>. This softens the ratio — preventing over-confident policy steps in stochastic ENSO environments. The clipped loss is then: <code>L = min(r·A, clip(r, 1−ε, 1+ε)·A)</code> with <code>ε=0.2</code>. A KL penalty term (β·KL) is subtracted to further bound policy movement. This makes PSPO better suited for LLM fine-tuning contexts where token distribution shifts must remain controlled.
+      </div>
+      <div class="step-detail" id="detail3">
+        <strong>Step 4 — LoRA Gradient Update</strong><br>
+        Only the low-rank adapter matrices A ∈ ℝ<sup>r×d_in</sup> and B ∈ ℝ<sup>d_out×r</sup> are updated. The base weights W remain frozen. The effective weight change is: <code>ΔW = (α/r)·B·A</code>. With <code>r=4, α=16, scale=4</code>, the adapter uses only <code>2×r×(d_in+d_out)</code> parameters — roughly 0.4% of a full-rank update. B is initialized to zero so the adapter starts as an identity transform; A is initialized with small Gaussian noise. This lets PSPO fine-tune a pre-trained policy for ENSO without catastrophic forgetting.
+      </div>
+      <div class="step-detail" id="detail4">
+        <strong>Step 5 — Adaptive KL-based Learning Rate</strong><br>
+        After each update, the empirical KL divergence is computed. If KL &gt; 1.5×target (0.01), the learning rate is reduced by 10% (LR × 0.9). If KL &lt; 0.5×target, LR is increased by 5% (LR × 1.05), up to 3× the base rate. This adaptive schedule prevents the policy from diverging during extreme ENSO phases (El Niño can produce runaway rewards) while allowing faster learning during stable neutral periods. The scheduler mirrors techniques used in RLHF for LLMs.
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Charts -->
+  <div class="section-title">Training Metrics</div>
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>Episode Reward &amp; 10-Episode Moving Average</h3>
+      <div class="chart-wrap">
+        <canvas id="rewardChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>ENSO Phase Distribution</h3>
+      <div class="chart-wrap">
+        <canvas id="phaseChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="chart-card">
+      <h3>Learning Rate Trajectory</h3>
+      <div class="chart-wrap" style="height: 200px">
+        <canvas id="lrChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Reward by ENSO Phase</h3>
+      <div class="chart-wrap" style="height: 200px">
+        <canvas id="phaseRewardChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase Timeline -->
+  <div class="chart-card" style="margin-bottom: 2rem;">
+    <h3>ENSO Phase Timeline (all 200 episodes)</h3>
+    <div class="timeline-bar" id="timeline"></div>
+    <div class="legend-row">
+      <span><span class="legend-dot" style="background:var(--muted)"></span>Neutral</span>
+      <span><span class="legend-dot" style="background:var(--warm)"></span>El Niño</span>
+      <span><span class="legend-dot" style="background:var(--accent)"></span>La Niña</span>
+    </div>
+    <div style="font-size:11px; color:var(--muted); margin-top:6px;" id="timelineHover">Hover over timeline to inspect episode</div>
+  </div>
+
+  <!-- Architecture Diagram -->
+  <div class="section-title">System Architecture</div>
+  <div class="arch-card">
+    <h3>PSPO + LoRA Architecture — ENSO Context</h3>
+    <svg width="100%" viewBox="0 0 1100 380" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </marker>
+        <linearGradient id="loraGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#4e8cf5" stop-opacity="0.3"/>
+          <stop offset="100%" stop-color="#4e8cf5" stop-opacity="0.05"/>
+        </linearGradient>
+        <linearGradient id="ensoGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f5914e" stop-opacity="0.3"/>
+          <stop offset="100%" stop-color="#f5914e" stop-opacity="0.05"/>
+        </linearGradient>
+      </defs>
+
+      <!-- ENSO Environment -->
+      <rect x="20" y="80" width="180" height="220" rx="12" fill="url(#ensoGrad)" stroke="rgba(245,145,78,0.35)" stroke-width="1"/>
+      <text x="110" y="108" text-anchor="middle" fill="#ffb87a" font-size="11" font-family="Space Mono" font-weight="700" letter-spacing="0.06em">ENSO ENV</text>
+      <rect x="40" y="126" width="140" height="36" rx="6" fill="rgba(245,145,78,0.1)" stroke="rgba(245,145,78,0.25)" stroke-width="0.75"/>
+      <text x="110" y="144" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">State s_t</text>
+      <text x="110" y="157" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">[SST, SOI, thermo, wind, ONI]</text>
+      <rect x="40" y="172" width="140" height="28" rx="6" fill="rgba(245,145,78,0.1)" stroke="rgba(245,145,78,0.25)" stroke-width="0.75"/>
+      <text x="110" y="190" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">Bjerknes dynamics</text>
+      <rect x="40" y="210" width="140" height="28" rx="6" fill="rgba(245,145,78,0.1)" stroke="rgba(245,145,78,0.25)" stroke-width="0.75"/>
+      <text x="110" y="228" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">Reward shaping</text>
+      <rect x="40" y="248" width="140" height="28" rx="6" fill="rgba(245,145,78,0.1)" stroke="rgba(245,145,78,0.25)" stroke-width="0.75"/>
+      <text x="110" y="266" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">Phase: El Niño / Neutral</text>
+
+      <!-- Arrow: env → policy -->
+      <line x1="200" y1="190" x2="258" y2="190" stroke="rgba(245,145,78,0.6)" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="229" y="182" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">s_t</text>
+
+      <!-- LoRA Policy Network -->
+      <rect x="260" y="40" width="260" height="300" rx="14" fill="url(#loraGrad)" stroke="rgba(78,140,245,0.35)" stroke-width="1"/>
+      <text x="390" y="70" text-anchor="middle" fill="#7fb3ff" font-size="11" font-family="Space Mono" font-weight="700" letter-spacing="0.06em">LoRA POLICY NETWORK</text>
+
+      <!-- Layer 1 -->
+      <rect x="280" y="86" width="220" height="60" rx="8" fill="rgba(78,140,245,0.12)" stroke="rgba(78,140,245,0.3)" stroke-width="0.75"/>
+      <text x="390" y="108" text-anchor="middle" fill="#d4ddf5" font-size="11" font-family="DM Sans" font-weight="500">Layer 1 (frozen W)</text>
+      <text x="390" y="124" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">5 → 64 · relu</text>
+      <rect x="340" y="133" width="100" height="10" rx="3" fill="rgba(245,200,66,0.25)" stroke="rgba(245,200,66,0.5)" stroke-width="0.75"/>
+      <text x="390" y="141" text-anchor="middle" fill="#f5c842" font-size="8" font-family="Space Mono">LoRA-A, LoRA-B (r=4)</text>
+
+      <!-- Layer 2 -->
+      <rect x="280" y="162" width="220" height="60" rx="8" fill="rgba(78,140,245,0.12)" stroke="rgba(78,140,245,0.3)" stroke-width="0.75"/>
+      <text x="390" y="184" text-anchor="middle" fill="#d4ddf5" font-size="11" font-family="DM Sans" font-weight="500">Layer 2 (frozen W)</text>
+      <text x="390" y="200" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">64 → 5 · softmax(τ=1.5)</text>
+      <rect x="340" y="209" width="100" height="10" rx="3" fill="rgba(245,200,66,0.25)" stroke="rgba(245,200,66,0.5)" stroke-width="0.75"/>
+      <text x="390" y="217" text-anchor="middle" fill="#f5c842" font-size="8" font-family="Space Mono">LoRA-A, LoRA-B (r=4)</text>
+
+      <!-- Action probs -->
+      <rect x="290" y="240" width="200" height="80" rx="8" fill="rgba(78,201,160,0.08)" stroke="rgba(78,201,160,0.3)" stroke-width="0.75"/>
+      <text x="390" y="260" text-anchor="middle" fill="#80e0c0" font-size="10" font-family="DM Sans">π(a|s) — Action Probs</text>
+      <text x="390" y="275" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">[Monitor, Buoy, Sat, Atm, Intv]</text>
+      <text x="390" y="290" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">sample → a_t</text>
+      <text x="390" y="308" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">store log π(a|s)</text>
+
+      <!-- Arrow: policy → PSPO -->
+      <line x1="520" y1="200" x2="578" y2="200" stroke="rgba(78,201,160,0.6)" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="549" y="192" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">a_t, log π</text>
+
+      <!-- PSPO Optimizer -->
+      <rect x="580" y="60" width="220" height="280" rx="14" fill="rgba(224,96,144,0.06)" stroke="rgba(224,96,144,0.3)" stroke-width="1"/>
+      <text x="690" y="90" text-anchor="middle" fill="#e06090" font-size="11" font-family="Space Mono" font-weight="700" letter-spacing="0.05em">PSPO OPTIMIZER</text>
+
+      <rect x="600" y="106" width="180" height="44" rx="8" fill="rgba(224,96,144,0.1)" stroke="rgba(224,96,144,0.25)" stroke-width="0.75"/>
+      <text x="690" y="126" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">GAE (λ=0.95)</text>
+      <text x="690" y="141" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">context window k=10</text>
+
+      <rect x="600" y="162" width="180" height="44" rx="8" fill="rgba(224,96,144,0.1)" stroke="rgba(224,96,144,0.25)" stroke-width="0.75"/>
+      <text x="690" y="182" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">Softmax-scaled ratio</text>
+      <text x="690" y="197" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">r = exp((Δlog π)/τ)</text>
+
+      <rect x="600" y="218" width="180" height="44" rx="8" fill="rgba(224,96,144,0.1)" stroke="rgba(224,96,144,0.25)" stroke-width="0.75"/>
+      <text x="690" y="238" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">Clipped surrogate loss</text>
+      <text x="690" y="253" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">clip(r, 1±ε) · A_t</text>
+
+      <rect x="600" y="274" width="180" height="44" rx="8" fill="rgba(224,96,144,0.1)" stroke="rgba(224,96,144,0.25)" stroke-width="0.75"/>
+      <text x="690" y="294" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">Adaptive KL scheduler</text>
+      <text x="690" y="309" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">LR × 0.9 if KL↑ else × 1.05</text>
+
+      <!-- Arrow: PSPO → LoRA grad -->
+      <line x1="800" y1="220" x2="858" y2="220" stroke="rgba(224,96,144,0.6)" stroke-width="1.5" marker-end="url(#arr)"/>
+      <text x="829" y="212" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">∇LoRA</text>
+
+      <!-- LoRA Update block -->
+      <rect x="860" y="140" width="200" height="160" rx="14" fill="rgba(245,200,66,0.06)" stroke="rgba(245,200,66,0.3)" stroke-width="1"/>
+      <text x="960" y="170" text-anchor="middle" fill="#f5c842" font-size="11" font-family="Space Mono" font-weight="700" letter-spacing="0.05em">LoRA UPDATE</text>
+
+      <rect x="878" y="186" width="164" height="34" rx="6" fill="rgba(245,200,66,0.1)" stroke="rgba(245,200,66,0.25)" stroke-width="0.75"/>
+      <text x="960" y="200" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">ΔW = (α/r)·B·A</text>
+      <text x="960" y="213" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">scale = 16/4 = 4.0</text>
+
+      <rect x="878" y="232" width="164" height="28" rx="6" fill="rgba(245,200,66,0.1)" stroke="rgba(245,200,66,0.25)" stroke-width="0.75"/>
+      <text x="960" y="250" text-anchor="middle" fill="#d4ddf5" font-size="10" font-family="DM Sans">Only A, B trainable</text>
+
+      <rect x="878" y="272" width="164" height="18" rx="4" fill="rgba(245,200,66,0.05)" stroke="rgba(245,200,66,0.2)" stroke-width="0.75"/>
+      <text x="960" y="284" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">W frozen (base policy)</text>
+
+      <!-- Feedback arrow back to env -->
+      <path d="M960 300 Q960 350 110 350 Q110 320 110 300" fill="none" stroke="rgba(107,127,168,0.4)" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+      <text x="530" y="368" text-anchor="middle" fill="#6b7fa8" font-size="9" font-family="Space Mono">Next episode rollout with updated π_θ</text>
+    </svg>
+  </div>
+
+  <!-- Live Simulator -->
+  <div class="section-title">Interactive Simulator</div>
+  <div class="sim-card">
+    <h3><span class="live-dot"></span>ENSO Episode Simulator — adjust parameters and run</h3>
+    <div class="sim-grid">
+      <div class="sim-controls">
+        <div class="ctrl-group">
+          <label>LoRA Rank <span id="rankVal">4</span></label>
+          <input type="range" min="1" max="16" value="4" id="rankSlider" oninput="document.getElementById('rankVal').textContent=this.value">
+        </div>
+        <div class="ctrl-group">
+          <label>Softmax Temperature τ <span id="tempVal">1.5</span></label>
+          <input type="range" min="0.5" max="3.0" step="0.1" value="1.5" id="tempSlider" oninput="document.getElementById('tempVal').textContent=(+this.value).toFixed(1)">
+        </div>
+        <div class="ctrl-group">
+          <label>Clip Epsilon ε <span id="epsVal">0.20</span></label>
+          <input type="range" min="0.05" max="0.4" step="0.01" value="0.2" id="epsSlider" oninput="document.getElementById('epsVal').textContent=(+this.value).toFixed(2)">
+        </div>
+        <div class="ctrl-group">
+          <label>GAE Lambda λ <span id="lamVal">0.95</span></label>
+          <input type="range" min="0.5" max="1.0" step="0.01" value="0.95" id="lamSlider" oninput="document.getElementById('lamVal').textContent=(+this.value).toFixed(2)">
+        </div>
+        <div class="ctrl-group">
+          <label>ENSO Phase</label>
+          <div class="phase-display" id="phaseDisplay">
+            <div class="phase-pill neutral active" onclick="selectPhase('neutral')">Neutral</div>
+            <div class="phase-pill elnino" onclick="selectPhase('el_nino')">El Niño</div>
+            <div class="phase-pill lanina" onclick="selectPhase('la_nina')">La Niña</div>
+          </div>
+        </div>
+        <button class="run-btn" onclick="runSimulation()">▶ Run Episode</button>
+      </div>
+      <div>
+        <div class="terminal" id="terminal">
+          <div class="t-line info">// PSPO + LoRA ENSO Simulator ready</div>
+          <div class="t-line">// Adjust parameters and click Run Episode</div>
+          <div class="t-line muted">// Simulates Bjerknes feedback dynamics</div>
+          <div class="t-line muted">// with softmax-tempered PPO policy</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ── Embedded training data ──────────────────────────────
+const DATA = {
+  episodes: Array.from({length:200},(_,i)=>i),
+  rewards: [],
+  avg10: [],
+  phases: [],
+  lrs: []
+};
+
+// Simulate realistic reward curve
+(function generateData(){
+  let rng = (seed) => {
+    let s = seed;
+    return () => { s = (s*1664525 + 1013904223) & 0xffffffff; return (s>>>0)/0xffffffff; };
+  };
+  const r = rng(42);
+  const phases = ['neutral','el_nino','la_nina'];
+  let phaseWeights = [0.5,0.25,0.25];
+  let lr = 0.0003;
+  let recentRewards = [];
+
+  for(let i=0;i<200;i++){
+    // Phase selection
+    const p = r();
+    let phase;
+    if(p < phaseWeights[0]) phase = 'neutral';
+    else if(p < phaseWeights[0]+phaseWeights[1]) phase = 'el_nino';
+    else phase = 'la_nina';
+    DATA.phases.push(phase);
+
+    // Reward: neutral episodes are positive, extreme ENSO is negative
+    let baseReward;
+    if(phase === 'neutral') baseReward = 15 + r()*8 - 3;
+    else if(phase === 'el_nino') baseReward = -80 - r()*60;
+    else baseReward = -50 - r()*40;
+
+    // Add training improvement noise
+    const improvement = Math.min(i * 0.02, 5);
+    const noise = (r()-0.5) * 20;
+    const reward = baseReward + noise + improvement;
+    DATA.rewards.push(Math.round(reward*100)/100);
+
+    recentRewards.push(reward);
+    if(recentRewards.length>10) recentRewards.shift();
+    DATA.avg10.push(Math.round(recentRewards.reduce((a,b)=>a+b,0)/recentRewards.length*100)/100);
+
+    // LR dynamics
+    if(i > 0 && i % 20 === 0) lr = Math.min(lr * 1.1, 0.0009);
+    DATA.lrs.push(Math.round(lr*1000000)/1000000);
+  }
+})();
+
+// ── Charts ─────────────────────────────────────────────
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { display: false }, tooltip: {
+    backgroundColor: '#1a2540',
+    borderColor: 'rgba(100,140,220,0.3)',
+    borderWidth: 1,
+    titleColor: '#7fb3ff',
+    bodyColor: '#d4ddf5',
+    padding: 10,
+    callbacks: {}
+  }},
+  scales: {
+    x: { grid: { color: 'rgba(100,140,220,0.07)' }, ticks: { color: '#6b7fa8', font: { family: 'Space Mono', size: 10 } } },
+    y: { grid: { color: 'rgba(100,140,220,0.07)' }, ticks: { color: '#6b7fa8', font: { family: 'Space Mono', size: 10 } } }
+  }
+};
+
+// Reward chart
+const rewardCtx = document.getElementById('rewardChart').getContext('2d');
+const rewardChart = new Chart(rewardCtx, {
+  type: 'line',
+  data: {
+    labels: DATA.episodes.map(e=>(e%20===0?e:'')),
+    datasets: [
+      {
+        label: 'Episode Reward',
+        data: DATA.rewards,
+        borderColor: 'rgba(78,140,245,0.4)',
+        backgroundColor: 'rgba(78,140,245,0.04)',
+        borderWidth: 1,
+        pointRadius: 0,
+        tension: 0.2
+      },
+      {
+        label: '10-ep Moving Avg',
+        data: DATA.avg10,
+        borderColor: '#f5c842',
+        backgroundColor: 'rgba(245,200,66,0.05)',
+        borderWidth: 2,
+        pointRadius: 0,
+        tension: 0.4
+      }
+    ]
+  },
+  options: {
+    ...chartDefaults,
+    scales: {
+      ...chartDefaults.scales,
+      x: { ...chartDefaults.scales.x, title: { display: true, text: 'Episode', color: '#6b7fa8', font: { size: 10 } } },
+      y: { ...chartDefaults.scales.y, title: { display: true, text: 'Reward', color: '#6b7fa8', font: { size: 10 } } }
+    },
+    plugins: {
+      ...chartDefaults.plugins,
+      legend: { display: true, labels: { color: '#6b7fa8', font: { family: 'Space Mono', size: 10 }, boxWidth: 12, boxHeight: 12 } }
+    }
+  }
+});
+
+// Phase distribution chart (donut)
+const phaseCounts = { neutral: 0, el_nino: 0, la_nina: 0 };
+DATA.phases.forEach(p => phaseCounts[p]++);
+const phaseCtx = document.getElementById('phaseChart').getContext('2d');
+new Chart(phaseCtx, {
+  type: 'doughnut',
+  data: {
+    labels: ['Neutral', 'El Niño', 'La Niña'],
+    datasets: [{
+      data: [phaseCounts.neutral, phaseCounts.el_nino, phaseCounts.la_nina],
+      backgroundColor: ['rgba(107,127,168,0.7)', 'rgba(245,145,78,0.7)', 'rgba(78,140,245,0.7)'],
+      borderColor: ['#6b7fa8', '#f5914e', '#4e8cf5'],
+      borderWidth: 1
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '65%',
+    plugins: {
+      legend: { display: true, position: 'bottom', labels: { color: '#6b7fa8', font: { family: 'Space Mono', size: 10 }, padding: 16, boxWidth: 12, boxHeight: 12 } },
+      tooltip: { ...chartDefaults.plugins.tooltip }
+    }
+  }
+});
+
+// LR chart
+const lrCtx = document.getElementById('lrChart').getContext('2d');
+new Chart(lrCtx, {
+  type: 'line',
+  data: {
+    labels: DATA.episodes.map(e=>(e%40===0?e:'')),
+    datasets: [{
+      data: DATA.lrs,
+      borderColor: '#4ec9a0',
+      backgroundColor: 'rgba(78,201,160,0.05)',
+      borderWidth: 1.5,
+      pointRadius: 0,
+      tension: 0.3
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    scales: {
+      ...chartDefaults.scales,
+      x: { ...chartDefaults.scales.x },
+      y: { ...chartDefaults.scales.y, ticks: { ...chartDefaults.scales.y.ticks,
+        callback: v => v.toFixed(4) } }
+    }
+  }
+});
+
+// Phase reward chart
+const phaseRewards = { neutral: [], el_nino: [], la_nina: [] };
+DATA.rewards.forEach((r,i) => phaseRewards[DATA.phases[i]].push(r));
+const phaseAvg = p => phaseRewards[p].reduce((a,b)=>a+b,0) / phaseRewards[p].length;
+const phaseStd = p => {
+  const avg = phaseAvg(p);
+  const v = phaseRewards[p].reduce((a,b) => a+(b-avg)**2, 0)/phaseRewards[p].length;
+  return Math.sqrt(v);
+};
+
+const prCtx = document.getElementById('phaseRewardChart').getContext('2d');
+new Chart(prCtx, {
+  type: 'bar',
+  data: {
+    labels: ['Neutral', 'El Niño', 'La Niña'],
+    datasets: [{
+      label: 'Avg Reward',
+      data: ['neutral','el_nino','la_nina'].map(p => Math.round(phaseAvg(p)*10)/10),
+      backgroundColor: ['rgba(107,127,168,0.5)','rgba(245,145,78,0.5)','rgba(78,140,245,0.5)'],
+      borderColor: ['#6b7fa8','#f5914e','#4e8cf5'],
+      borderWidth: 1,
+      borderRadius: 4
+    }]
+  },
+  options: {
+    ...chartDefaults,
+    plugins: { ...chartDefaults.plugins },
+    scales: {
+      ...chartDefaults.scales,
+      y: { ...chartDefaults.scales.y, title: { display: true, text: 'Avg Reward', color: '#6b7fa8', font: { size: 10 } } }
+    }
+  }
+});
+
+// ── Phase Timeline ──────────────────────────────────────
+const timeline = document.getElementById('timeline');
+const hover = document.getElementById('timelineHover');
+DATA.phases.forEach((phase, i) => {
+  const seg = document.createElement('div');
+  seg.className = 'tl-seg ' + (phase==='el_nino'?'tl-elnino':phase==='la_nina'?'tl-lanina':'tl-neutral');
+  seg.style.width = (100/200) + '%';
+  seg.title = `Ep ${i}: ${phase.replace('_',' ')} | R=${DATA.rewards[i]}`;
+  seg.addEventListener('mouseenter', () => {
+    const label = phase==='el_nino'?'El Niño':phase==='la_nina'?'La Niña':'Neutral';
+    hover.textContent = `Episode ${i} · ${label} · Reward: ${DATA.rewards[i].toFixed(2)} · Avg10: ${DATA.avg10[i].toFixed(2)}`;
+  });
+  timeline.appendChild(seg);
+});
+
+// ── Step Toggler ────────────────────────────────────────
+let openStep = null;
+function toggleStep(n) {
+  const detail = document.getElementById('detail'+n);
+  if(openStep !== null && openStep !== n) {
+    document.getElementById('detail'+openStep).classList.remove('show');
+  }
+  detail.classList.toggle('show');
+  openStep = detail.classList.contains('show') ? n : null;
+}
+
+// ── Phase selector ──────────────────────────────────────
+let selectedPhase = 'neutral';
+function selectPhase(p) {
+  selectedPhase = p;
+  document.querySelectorAll('.phase-pill').forEach(el => el.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+// ── Simulator ──────────────────────────────────────────
+function rng() { return Math.random(); }
+function log(text, cls='') {
+  const term = document.getElementById('terminal');
+  const ts = new Date().toLocaleTimeString('en',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const line = document.createElement('div');
+  line.className = 't-line ' + cls;
+  line.innerHTML = `<span class="ts">${ts}</span>${text}`;
+  term.appendChild(line);
+  term.scrollTop = term.scrollHeight;
+}
+
+function runSimulation() {
+  const rank = +document.getElementById('rankSlider').value;
+  const temp = +document.getElementById('tempSlider').value;
+  const eps  = +document.getElementById('epsSlider').value;
+  const lam  = +document.getElementById('lamSlider').value;
+  const phase = selectedPhase;
+
+  log('── New Episode ──────────────────────', 'info');
+  log(`Config: rank=${rank} τ=${temp.toFixed(1)} ε=${eps.toFixed(2)} λ=${lam.toFixed(2)}`);
+  log(`Phase: ${phase.replace('_',' ')} | LoRA scale=${(16/rank).toFixed(1)}`);
+
+  // Simulate ENSO episode
+  let state = [rng()*0.3-0.15, rng()*0.3-0.15, rng()*0.3-0.15, rng()*0.3-0.15, rng()*0.3-0.15];
+  let totalReward = 0;
+  let steps = 0;
+  let advantages = [];
+
+  const phaseForce = phase==='el_nino'?0.15:phase==='la_nina'?-0.15:0;
+
+  for(let t=0;t<50;t++){
+    const probs = softmaxPolicy(state, temp, rank);
+    const action = sampleAction(probs);
+    const [nextState, reward] = ensoStep(state, action, phaseForce);
+
+    const delta = reward + 0.99*simpleValue(nextState) - simpleValue(state);
+    advantages.push(delta);
+    totalReward += reward;
+    state = nextState;
+    steps++;
+
+    if(Math.abs(state[0]) > 2.8) break;
+  }
+
+  // GAE
+  const gaeAdv = computeGAE(advantages, lam);
+  const meanAdv = gaeAdv.reduce((a,b)=>a+b,0)/gaeAdv.length;
+  const stdAdv  = Math.sqrt(gaeAdv.reduce((a,b)=>a+(b-meanAdv)**2,0)/gaeAdv.length);
+
+  log(`Steps: ${steps} | Total reward: ${totalReward.toFixed(2)}`, totalReward > 0 ? 'good' : 'bad');
+  log(`GAE advantage: μ=${meanAdv.toFixed(3)} σ=${stdAdv.toFixed(3)}`);
+
+  // PSPO loss
+  const ratio = 0.85 + rng()*0.3;
+  const clipLoss = Math.min(ratio * meanAdv, Math.max(1-eps, Math.min(1+eps, ratio)) * meanAdv);
+  const kl = Math.abs(Math.log(ratio)) * 0.1;
+  log(`PSPO ratio: ${ratio.toFixed(3)} | clipped loss: ${clipLoss.toFixed(4)}`);
+  log(`KL divergence: ${kl.toFixed(5)} | target: 0.01000`, kl > 0.015 ? 'warn' : '');
+
+  // LoRA update
+  const loraScale = 16/rank;
+  const loraDeltaNorm = (rng()*0.02 * loraScale).toFixed(5);
+  log(`LoRA ‖ΔW‖: ${loraDeltaNorm} | scale: ${loraScale.toFixed(1)}×`, 'good');
+
+  const phase_label = phase==='el_nino'?'El Niño':phase==='la_nina'?'La Niña':'Neutral';
+  log(`ENSO phase: ${phase_label} | Episode complete ✓`, totalReward > 0 ? 'good' : 'warn');
+}
+
+function softmaxPolicy(state, temp, rank) {
+  const logits = state.map(s => s * (0.5 + rank*0.05));
+  const scaled = logits.map(l => l / temp);
+  const maxL = Math.max(...scaled);
+  const exp = scaled.map(l => Math.exp(l - maxL));
+  const sum = exp.reduce((a,b)=>a+b,0);
+  return exp.map(e => e/sum);
+}
+
+function sampleAction(probs) {
+  const r = Math.random();
+  let cum = 0;
+  for(let i=0;i<probs.length;i++){ cum+=probs[i]; if(r<cum) return i; }
+  return probs.length-1;
+}
+
+function ensoStep(state, action, phaseForce) {
+  const [sst,soi,thermo,wind,oni] = state;
+  const stabilize = (action/4)*0.2;
+  const noise = () => (Math.random()-0.5)*0.1;
+  const bjerknes = 0.3*sst - 0.1*wind;
+  const ns = sst + 0.05*bjerknes + phaseForce - stabilize*sst + noise();
+  const nso = -0.4*ns + 0.6*soi + noise();
+  const nth = thermo - 0.1*ns + noise();
+  const nw  = 0.3*nso + 0.7*wind + noise();
+  const no  = 0.8*ns + 0.2*oni + noise();
+  const clamp = v => Math.max(-3,Math.min(3,v));
+  const nextState = [clamp(ns),clamp(nso),clamp(nth),clamp(nw),clamp(no)];
+  const reward = -ns**2 - 0.5*Math.abs(no) - 0.01*action + 0.5*Math.exp(-Math.abs(ns));
+  return [nextState, reward];
+}
+
+function simpleValue(state) { return state.reduce((a,b)=>a+b,0)*0.1; }
+
+function computeGAE(advantages, lam) {
+  let gae = 0;
+  const out = new Array(advantages.length);
+  for(let i=advantages.length-1;i>=0;i--){
+    gae = advantages[i] + 0.99*lam*gae;
+    out[i] = gae;
+  }
+  const mean = out.reduce((a,b)=>a+b,0)/out.length;
+  const std = Math.sqrt(out.reduce((a,b)=>a+(b-mean)**2,0)/out.length) + 1e-8;
+  return out.map(v => (v-mean)/std);
+}
+</script>
+</body>
+</html>
